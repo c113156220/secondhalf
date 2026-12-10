@@ -1,0 +1,305 @@
+import { ArrowRight, CheckCircle2, GraduationCap, ShieldCheck } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { COURSES } from "@/lib/courses";
+import { calculateRoleFit, type JobRequirements } from "@/lib/role-fit";
+import type { PendingAnswer } from "@/lib/store";
+
+export function RoleFitReport({
+  answers,
+  requirements,
+  completedCourseIds,
+  compact = false,
+}: {
+  answers: PendingAnswer[];
+  requirements: JobRequirements;
+  completedCourseIds: string[];
+  compact?: boolean;
+}) {
+  const result = calculateRoleFit(answers, requirements, completedCourseIds);
+  const primary = result.roles[0];
+  const lower = result.roles.at(-1);
+  const strongestDimension = Object.entries(result.behavior).sort((a, b) => b[1] - a[1])[0];
+  const recommendedCourses = (primary?.courses ?? [])
+    .map((id) => COURSES.find((course) => course.id === id))
+    .filter((course) => course !== undefined);
+  const completedGaps = recommendedCourses.filter((course) =>
+    completedCourseIds.includes(course.id),
+  );
+
+  if (!primary || !lower || !strongestDimension) return null;
+
+  if (compact) {
+    return (
+      <section
+        className="w-full min-w-0 rounded-md border bg-background p-3"
+        aria-label="細分職務適配分析"
+      >
+        <header className="min-w-0">
+          <p className="text-[11px] font-bold text-primary">職能適配分析</p>
+          <h3 className="mt-1 whitespace-nowrap text-base font-bold">
+            主匹配｜{result.familyName}
+          </h3>
+          <p className="mt-1 whitespace-nowrap text-[11px] text-muted-foreground">
+            {result.isSample ? "MVP 示範" : `${result.answerCount} 題作答`} · 平均決策{" "}
+            {result.averageDecisionSeconds ?? "未記錄"}
+            {result.averageDecisionSeconds !== null ? " 秒" : ""}
+          </p>
+        </header>
+
+        <div className="mt-3 border-t pt-3">
+          <p className="mb-2 text-[11px] font-bold">細分職務比例</p>
+          <div className="grid grid-cols-4 gap-1 text-center">
+            {result.roles.map((role) => (
+              <div key={role.id} className="min-w-0 rounded-sm bg-secondary/60 px-1 py-2">
+                <p className="whitespace-nowrap text-[11px] font-semibold leading-4">{role.name}</p>
+                <p className="mt-1 text-sm font-bold text-primary">{role.percentage}%</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-3 border-t pt-3">
+          <p className="mb-2 text-[11px] font-bold">行為指標</p>
+          <div className="grid grid-cols-4 gap-1 text-center">
+            {Object.entries(result.behavior).map(([dimension, value]) => (
+              <div key={dimension} className="min-w-0">
+                <p className="whitespace-nowrap text-[10px] leading-4 text-muted-foreground">
+                  {SHORT_COMPACT_DIMENSIONS[dimension] ?? SHORT_DIMENSIONS[dimension] ?? dimension}
+                </p>
+                <p className="mt-1 text-xs font-bold">{Math.round(value * 100)}%</p>
+                <div className="mx-auto mt-1 h-1 w-full max-w-12 overflow-hidden rounded-sm bg-muted">
+                  <div
+                    className="h-full bg-primary"
+                    style={{ width: `${Math.round(value * 100)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-3 grid grid-cols-[1fr_1fr] gap-2 border-t pt-3 text-[11px] leading-5">
+          <p>
+            <b>最高匹配：</b>
+            {primary.name} {primary.percentage}%
+          </p>
+          <p>
+            <b>相對較低：</b>
+            {lower.name} {lower.percentage}%
+          </p>
+        </div>
+        <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
+          <b className="text-foreground">職能缺口：</b>
+          {primary.gaps.join("、")} · 準備度 {primary.preparation}%
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="panel space-y-5 p-5 md:p-6" aria-label="細分職務適配分析">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold tracking-widest text-primary">職能適配分析</p>
+          <h2 className="mt-1 text-2xl font-bold">主匹配職類｜{result.familyName}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            20–30 歲退役運動員 ·{" "}
+            {result.isSample ? "MVP 示範資料" : `${result.answerCount} 題作答結果`}
+            {result.averageDecisionSeconds !== null &&
+              ` · 平均決策 ${result.averageDecisionSeconds} 秒`}
+          </p>
+        </div>
+        <span className="rounded-md border bg-secondary px-3 py-1.5 text-xs font-semibold">
+          {requirements.roleId ? "企業需求已納入" : "預設權重"}
+        </span>
+      </header>
+
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[1.2fr_0.8fr]">
+        <div className="min-w-0">
+          <h3 className="mb-3 text-sm font-bold">細分職務比例</h3>
+          <div className="space-y-3">
+            {result.roles.map((role, index) => (
+              <div key={role.id}>
+                <div className="mb-1 flex items-center justify-between gap-3 text-sm">
+                  <span className="font-semibold">
+                    {role.name}
+                    {index === 0 && <span className="ml-2 text-xs text-primary">主匹配</span>}
+                  </span>
+                  <span className="font-display font-bold">{role.percentage}%</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-sm bg-muted">
+                  <div
+                    className={`h-full transition-all ${index === 0 ? "bg-primary" : "bg-sports-orange/70"}`}
+                    style={{ width: `${role.percentage}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">
+            計算：作答行為與各職務理想樣貌的接近程度，依企業需求加權後換算為占比，合計 100%。
+          </p>
+        </div>
+
+        <div className="min-w-0 rounded-md bg-secondary/70 p-4">
+          <h3 className="text-sm font-bold">行為指標</h3>
+          <div className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-2">
+            {Object.entries(result.behavior).map(([dimension, value]) => (
+              <div key={dimension} className="min-w-0">
+                <div className="mb-1 flex items-start justify-between gap-2 text-xs">
+                  <span className="min-w-0 leading-5">
+                    {SHORT_DIMENSIONS[dimension] ?? dimension}
+                  </span>
+                  <b className="shrink-0">{Math.round(value * 100)}%</b>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-sm bg-background">
+                  <div
+                    className="h-full bg-primary"
+                    style={{ width: `${Math.round(value * 100)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">
+            協作傾向：{result.communicationTendency}
+          </p>
+        </div>
+      </div>
+
+      {compact && (
+        <p className="border-t pt-3 text-xs leading-5 text-muted-foreground">
+          <b className="text-foreground">職能缺口：</b>
+          {primary.gaps.join("、")} · 準備度 {primary.preparation}%
+        </p>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <article className="border-l-2 border-primary pl-4">
+          <h3 className="font-bold">
+            為何匹配：{primary.name} {primary.percentage}%
+          </h3>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            {result.isSample
+              ? "示範作答偏向協調、時序與資訊對齊，符合此職務的核心權重。"
+              : `最高行為：${SHORT_DIMENSIONS[strongestDimension[0]] ?? strongestDimension[0]}（${Math.round(strongestDimension[1] * 100)}%）。${answers[0]?.answerText ? `作答證據：「${answers[0].answerText}」` : "未進行語意評分。"}`}
+          </p>
+          {!result.isSample && answers[0] && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              決策：{strategyFor(answers[0].selectedOption)} · 耗時：
+              {answers[0].decisionSeconds ?? "未記錄"} 秒
+            </p>
+          )}
+          {!compact && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              行為本質是協調時序與利害關係人，不直接取決於運動項目或隊長經歷。
+            </p>
+          )}
+        </article>
+        <article className="border-l-2 border-muted-foreground/40 pl-4">
+          <h3 className="font-bold">
+            相對較低：{lower.name} {lower.percentage}%
+          </h3>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            {lowerFitNote(lower.weights, result.behavior)}
+          </p>
+        </article>
+      </div>
+
+      {!compact && (
+        <>
+          <div className="grid gap-4 md:grid-cols-2">
+            <article className="rounded-md border p-4">
+              <h3 className="flex items-center gap-2 font-bold">
+                <CheckCircle2 className="h-4 w-4 text-primary" />
+                核心優勢
+              </h3>
+              <p className="mt-2 text-sm leading-6">
+                {SHORT_DIMENSIONS[strongestDimension[0]] ?? strongestDimension[0]}；協作傾向為「
+                {result.communicationTendency}」。
+              </p>
+            </article>
+            <article className="rounded-md border p-4">
+              <h3 className="flex items-center gap-2 font-bold">
+                <GraduationCap className="h-4 w-4 text-primary" />
+                待補能力
+              </h3>
+              <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-muted-foreground">
+                {primary.gaps.map((gap) => (
+                  <li key={gap}>{gap}</li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-muted-foreground">
+                建議微課程：{recommendedCourses.map((course) => course.title).join("、")}
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <Link
+                  to="/athlete/farm"
+                  className="inline-flex items-center gap-1 text-sm font-bold text-primary"
+                >
+                  前往微課程補強 <ArrowRight className="h-4 w-4" />
+                </Link>
+                <span className="text-xs text-muted-foreground">
+                  已完成 {completedGaps.length}/{recommendedCourses.length} 門
+                </span>
+              </div>
+            </article>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-primary/5 p-4">
+            <div>
+              <p className="font-bold">
+                {primary.name}準備度：{primary.preparation}%
+              </p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                完成相關課程可提高準備度、累積 EXP；達 75% 並完訓後解鎖面試資格。
+              </p>
+            </div>
+            {primary.interviewUnlocked && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-3 py-2 text-xs font-bold text-primary">
+                <ShieldCheck className="h-4 w-4" />
+                已解鎖面試資格
+              </span>
+            )}
+          </div>
+          <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-4 text-xs leading-5 text-muted-foreground">
+            <p className="font-bold text-foreground">規則式示範，不作為自動錄取依據</p>
+            <p className="mt-1">企業預設只看到匿名能力摘要；個資需運動員同意後才會解鎖。</p>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+// 依該職務自己的權重說明「它最看重什麼」，並與本次作答表現對照，不寫死職務名稱。
+function lowerFitNote(roleWeights: Record<string, number>, behavior: Record<string, number>) {
+  const [dimension, ideal] = Object.entries(roleWeights).sort((a, b) => b[1] - a[1])[0] ?? [];
+  if (!dimension || ideal === undefined) return "";
+  const actual = behavior[dimension] ?? 0;
+  const label = SHORT_DIMENSIONS[dimension] ?? dimension;
+  const gap = Math.round((ideal - actual) * 100);
+  const trend =
+    gap > 5 ? "本次表現低於此職務的期待。" : gap < -5 ? "本次表現高於此職務的期待。" : "與期待接近。";
+  return `此職務最看重「${label}」（理想水準 ${Math.round(ideal * 100)}%），本次為 ${Math.round(actual * 100)}%，${trend}`;
+}
+
+const SHORT_COMPACT_DIMENSIONS: Record<string, string> = {
+  動態協調應變: "動態協調",
+  資訊敏感與向上對齊: "資訊對齊",
+  流程規範與細緻度: "流程細緻",
+  自主推進與跨部門溝通: "跨部門",
+};
+
+const SHORT_DIMENSIONS: Record<string, string> = {
+  動態協調應變: "動態協調",
+  資訊敏感與向上對齊: "資訊／向上對齊",
+  流程規範與細緻度: "流程／細緻度",
+  自主推進與跨部門溝通: "自主／跨部門溝通",
+};
+
+function strategyFor(selectedOption: number | null) {
+  if (selectedOption === 0) return "先分析資訊、提出方案並主動協調";
+  if (selectedOption === 1) return "先採取快速行動，再補充確認";
+  if (selectedOption === 2) return "依程序處理或等待指示";
+  return "自填作答，不進行語意推論";
+}
