@@ -73,7 +73,7 @@ function EvaluationCenter() {
   };
   const publishDraft = () => {
     for (const scenario of generatedDraft) addScenario(scenario);
-    showToast("3 題職缺情境盲測已發布至示範沙盒。");
+    showToast("3 題職缺情境題已加入題庫。每次測驗各部門只隨機抽 1 題，運動員不一定會同時看到這 3 題。");
     setGeneratedDraft([]);
   };
   return <div className="space-y-8" id="evaluations">
