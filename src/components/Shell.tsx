@@ -56,6 +56,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [position, setPosition] = useState("控球後衛");
   const [years, setYears] = useState(5);
   const [leadershipYears, setLeadershipYears] = useState(3);
+  const [nickname, setNickname] = useState("");
+  const [athleteStatus, setAthleteStatus] = useState<"active" | "retired">("active");
+  const [ageGroup, setAgeGroup] = useState<"20-24" | "25-30" | "31-40" | "41-45">("20-24");
 
   const currentStep = STEPS[step] ?? STEPS[0];
   const navCls = "rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition hover:text-foreground";
@@ -90,7 +93,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 王
               </div>
               <div className="hidden leading-tight md:block">
-                <div className="text-sm font-semibold">王小明</div>
+                <div className="text-sm font-semibold">{athleteProfile?.nickname || "王小明"}</div>
                 <div className="text-xs text-primary">
                   {athleteProfile
                     ? `Lv.12 ${athleteProfile.sport}選手 (${athleteProfile.position})`
@@ -178,7 +181,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               className="text-left"
               onSubmit={(event) => {
                 event.preventDefault();
-                setAthleteProfile({ sport, position, years, leadershipYears });
+                setAthleteProfile({ sport, position, years, leadershipYears, nickname: nickname.trim() || undefined, status: athleteStatus, ageGroup });
                 setIsFirstVisit(false);
               }}
             >
@@ -190,6 +193,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </p>
               </div>
               <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <label className="text-sm font-semibold sm:col-span-2">暱稱（選填，僅自己可見；企業端仍顯示匿名編號）
+                  <input className="mt-2" type="text" maxLength={20} placeholder="未填則顯示示範名稱「王小明」" value={nickname} onChange={(event) => setNickname(event.target.value)} />
+                </label>
+                <label className="text-sm font-semibold">運動身分
+                  <select className="mt-2" value={athleteStatus} onChange={(event) => setAthleteStatus(event.target.value as "active" | "retired")}>
+                    <option value="active">現役</option>
+                    <option value="retired">已退役</option>
+                  </select>
+                </label>
+                <label className="text-sm font-semibold">年齡區間
+                  <select className="mt-2" value={ageGroup} onChange={(event) => setAgeGroup(event.target.value as "20-24" | "25-30" | "31-40" | "41-45")}>
+                    <option value="20-24">20–24 歲</option>
+                    <option value="25-30">25–30 歲</option>
+                    <option value="31-40">31–40 歲</option>
+                    <option value="41-45">41–45 歲</option>
+                  </select>
+                </label>
                 <label className="text-sm font-semibold">運動項目
                   <select className="mt-2" value={sport} onChange={(event) => {
                     const nextSport = event.target.value;

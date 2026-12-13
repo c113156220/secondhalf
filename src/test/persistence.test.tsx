@@ -230,6 +230,38 @@ describe("Persistent shared state", () => {
     });
     expect(current?.passed).toContain("pm");
   });
+  it("persists nickname, athlete status, age group and resume details", async () => {
+    const view = await mount();
+    act(() => {
+      current?.setAthleteProfile({
+        sport: "游泳",
+        position: "自由式選手",
+        years: 8,
+        leadershipYears: 2,
+        nickname: "阿泳",
+        status: "retired",
+        ageGroup: "25-30",
+      });
+      current?.setResumeDetails({ education: "體育系", experience: "校隊隊長", certificates: "救生員" });
+    });
+    await waitFor(() => expect(current?.athleteProfile?.nickname).toBe("阿泳"));
+    view.unmount();
+    await mount();
+    expect(current?.athleteProfile?.status).toBe("retired");
+    expect(current?.athleteProfile?.ageGroup).toBe("25-30");
+    expect(current?.resumeDetails).toEqual({ education: "體育系", experience: "校隊隊長", certificates: "救生員" });
+  });
+  it("loads saved data that predates the new profile and resume fields", () => {
+    const legacy: Record<string, unknown> = {
+      ...initialState(),
+      athleteProfile: { sport: "籃球", position: "控球後衛", years: 5, leadershipYears: 3 },
+    };
+    delete legacy.resumeDetails;
+    const parsed = parseStoredState(JSON.stringify(legacy));
+    expect(parsed.athleteProfile?.sport).toBe("籃球");
+    expect(parsed.athleteProfile?.nickname).toBeUndefined();
+    expect(parsed.resumeDetails).toEqual({ education: "", experience: "", certificates: "" });
+  });
   it("persists ATS stage changes and creates a pivot training notification", async () => {
     await mount();
     act(() => current?.setPipelineStage("SH-012", "pivot", "sales", "測試訊息ABC"));

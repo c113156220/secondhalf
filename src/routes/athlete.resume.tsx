@@ -3,6 +3,7 @@ import { ArrowLeft, Download, Printer } from "lucide-react";
 import { LearningProgress } from "@/components/LearningProgress";
 import { Button } from "@/components/ui/button";
 import { COURSE_HOURS, COURSES } from "@/lib/courses";
+import { AGE_GROUP_LABELS, STATUS_LABELS } from "@/lib/athletes";
 import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/athlete/resume")({
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/athlete/resume")({
 });
 
 function AthleteResume() {
-  const { athleteProfile, passed, exp, pendingAnswers, courseProgress } = useStore();
+  const { athleteProfile, passed, exp, pendingAnswers, courseProgress, resumeDetails, setResumeDetails } = useStore();
   const completedCourses = passed.map(
     (courseId) => COURSES.find((course) => course.id === courseId)?.title ?? courseId,
   );
@@ -49,10 +50,17 @@ function AthleteResume() {
           <p className="text-xs font-bold tracking-[0.2em] text-blue-300">
             CAREER PROFILE · ATHLETE TO PROFESSIONAL
           </p>
-          <h1 className="mt-4 text-4xl font-bold md:text-5xl">王小明</h1>
+          <h1 className="mt-4 text-4xl font-bold md:text-5xl">{athleteProfile?.nickname || "王小明"}</h1>
           <p className="mt-2 text-lg text-slate-200">
             {sport}・{position}｜第二職涯發展中
           </p>
+          {(athleteProfile?.status || athleteProfile?.ageGroup) && (
+            <p className="mt-2 text-sm text-slate-300">
+              {athleteProfile?.status ? STATUS_LABELS[athleteProfile.status] : ""}
+              {athleteProfile?.status && athleteProfile?.ageGroup ? "・" : ""}
+              {athleteProfile?.ageGroup ? AGE_GROUP_LABELS[athleteProfile.ageGroup] : ""}
+            </p>
+          )}
           <p className="mt-5 max-w-2xl text-sm leading-7 text-slate-300">
             {sport}選手，累積 {athleteProfile?.years ?? 0} 年競技訓練經歷。持續透過訓練農場課程與職涯沙盒挑戰探索第二職涯方向。
           </p>
@@ -83,6 +91,36 @@ function AthleteResume() {
                   </li>
                 )}
               </ul>
+            </section>
+
+            <section>
+              <h2 className="border-b pb-2 text-xl font-bold">個人經歷</h2>
+              <p className="mt-3 text-xs text-muted-foreground print:hidden">
+                可自行填寫學歷、經歷與證照，內容只存在這個瀏覽器，匯出履歷時會一併列印。
+              </p>
+              {(
+                [
+                  ["education", "學歷", "例如：○○大學 體育學系（2022–2026）", 300],
+                  ["experience", "工作或社團經歷", "例如：校隊隊長、社團活動負責人、實習或打工經驗", 600],
+                  ["certificates", "證照與專長", "例如：教練證、急救證照、語言檢定", 300],
+                ] as const
+              ).map(([key, label, placeholder, max]) => (
+                <div key={key} className={`mt-4 ${resumeDetails[key] ? "" : "print:hidden"}`}>
+                  <label className="text-sm font-semibold" htmlFor={`resume-${key}`}>{label}</label>
+                  <textarea
+                    id={`resume-${key}`}
+                    className="mt-2 w-full print:hidden"
+                    rows={3}
+                    maxLength={max}
+                    placeholder={placeholder}
+                    value={resumeDetails[key]}
+                    onChange={(event) => setResumeDetails({ ...resumeDetails, [key]: event.target.value })}
+                  />
+                  <p className="mt-2 hidden whitespace-pre-line text-sm leading-7 text-muted-foreground print:block">
+                    {resumeDetails[key]}
+                  </p>
+                </div>
+              ))}
             </section>
 
             <section>

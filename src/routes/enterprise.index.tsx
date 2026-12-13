@@ -4,7 +4,7 @@ import { ArrowUpRight, Lock, Search, ShieldCheck } from "lucide-react";
 import { LearningProgress } from "@/components/LearningProgress";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/lib/store";
-import { ANONYMOUS_IDS, ATHLETES } from "@/lib/athletes";
+import { AGE_GROUP_LABELS, ANONYMOUS_IDS, ATHLETES, STATUS_LABELS } from "@/lib/athletes";
 
 export const Route = createFileRoute("/enterprise/")({
   head: () => ({
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/enterprise/")({
 });
 
 function Scout() {
-  const { requests, requestAccess, showToast, hydrated, exp, passed, courseProgress } = useStore();
+  const { requests, requestAccess, showToast, hydrated, exp, passed, courseProgress, athleteProfile } = useStore();
   const [query, setQuery] = useState("");
   const [sport, setSport] = useState("全部");
   const visible = useMemo(() => {
@@ -103,6 +103,12 @@ function Scout() {
               <div className="my-3 flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">
                   {athlete.id === "SH-012" ? exp : athlete.exp} EXP
+                </span>
+                <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">
+                  {STATUS_LABELS[(athlete.id === "SH-012" ? athleteProfile?.status : undefined) ?? athlete.status]}
+                </span>
+                <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">
+                  {AGE_GROUP_LABELS[(athlete.id === "SH-012" ? athleteProfile?.ageGroup : undefined) ?? athlete.ageGroup]}
                 </span>
               </div>
               <div className="mb-5">

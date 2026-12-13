@@ -21,7 +21,15 @@ const athleteProfileSchema = z.object({
   position: z.string().min(1),
   years: z.number().int().min(0).max(60),
   leadershipYears: z.number().int().min(0).max(60),
+  nickname: z.string().max(20).optional(),
+  status: z.enum(["active", "retired"]).optional(),
+  ageGroup: z.enum(["20-24", "25-30", "31-40", "41-45"]).optional(),
 }).refine((profile) => profile.leadershipYears <= profile.years);
+const resumeDetailsSchema = z.object({
+  education: z.string().max(300),
+  experience: z.string().max(600),
+  certificates: z.string().max(300),
+});
 const jobRequirementsSchema = z.object({
   familyId: z.enum(["administration", "marketing-project"]),
   roleId: z.string(),
@@ -43,6 +51,7 @@ export type EnterpriseEvaluation = z.infer<typeof evaluationSchema>;
 export type AppNotification = z.infer<typeof notificationSchema>;
 export type LearningPlan = z.infer<typeof learningPlanSchema>;
 export type AthleteProfile = z.infer<typeof athleteProfileSchema>;
+export type ResumeDetails = z.infer<typeof resumeDetailsSchema>;
 export const STORAGE_KEY = "secondhalf-state-v1";
 const stateSchema = z.object({
   exp: z.number().nonnegative(), badges: z.array(badgeSchema), isFirstVisit: z.boolean(),
@@ -53,6 +62,7 @@ const stateSchema = z.object({
   courseProgress: z.record(z.string(), z.number().int().min(0).max(100)).default({}), acceptedAssignments: z.array(z.string()).default([]),
   coachAccountId: z.enum(["coach-lin", "coach-chen", "coach-wang", "coach-zhang"]).nullable().default(null),
   athleteProfile: athleteProfileSchema.nullable().default(null),
+  resumeDetails: resumeDetailsSchema.default({ education: "", experience: "", certificates: "" }),
   jobRequirements: jobRequirementsSchema.default(DEFAULT_JOB_REQUIREMENTS),
   pipeline: z.array(pipelineSchema).default([
     { athleteId: "SH-012", stage: "reviewing", updatedAt: DEMO_PIPELINE_UPDATED_AT },
@@ -68,7 +78,7 @@ export function initialState(): PersistedState {
     { id: "team", name: "團隊領袖", icon: "🛡️" }, { id: "grit", name: "百日不間斷", icon: "🔥" },
   ], sandbox: { tabs: ["pm", "sales", "ops"], tab: "pm", answers: {} },
     requests: [ { id: 1, athleteId: "SH-012", company: "鋒線科技股份有限公司", status: "pending" }, { id: 2, athleteId: "SH-012", company: "快攻物流集團", status: "pending" }, { id: 3, athleteId: "SH-012", company: "籃板行銷顧問", status: "granted" } ],
-    bookings: {}, passed: [], reviewed: [], scenarios: [], pendingAnswers: [], enterpriseEvaluations: [], followUpQuestions: [], notifications: [], learningPlans: [], courseProgress: {}, acceptedAssignments: [], coachAccountId: null, athleteProfile: null, jobRequirements: DEFAULT_JOB_REQUIREMENTS, pipeline: [
+    bookings: {}, passed: [], reviewed: [], scenarios: [], pendingAnswers: [], enterpriseEvaluations: [], followUpQuestions: [], notifications: [], learningPlans: [], courseProgress: {}, acceptedAssignments: [], coachAccountId: null, athleteProfile: null, resumeDetails: { education: "", experience: "", certificates: "" }, jobRequirements: DEFAULT_JOB_REQUIREMENTS, pipeline: [
       { athleteId: "SH-012", stage: "reviewing", updatedAt: DEMO_PIPELINE_UPDATED_AT },
       { athleteId: "SH-028", stage: "pending", updatedAt: DEMO_PIPELINE_UPDATED_AT },
       { athleteId: "SH-041", stage: "pivot", pivotCourse: "coach", updatedAt: DEMO_PIPELINE_UPDATED_AT },
@@ -107,6 +117,7 @@ type Store = PersistedState & {
   setCourseProgress: (courseId: string, progress: number) => void; acceptCourseAssignment: (courseId: string) => void;
   setCoachAccount: (id: CoachAccountId | null) => void;
   setAthleteProfile: (profile: AthleteProfile) => void;
+  setResumeDetails: (details: ResumeDetails) => void;
   setJobRequirements: (requirements: JobRequirements) => void;
   setPipelineStage: (athleteId: string, stage: PipelineCandidate["stage"], pivotCourse?: string, message?: string) => void;
 };
@@ -197,6 +208,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     acceptCourseAssignment: courseId => update(s => ({ ...s, acceptedAssignments: s.acceptedAssignments.includes(courseId) ? s.acceptedAssignments : [...s.acceptedAssignments, courseId] })),
     setCoachAccount: id => update(s => ({ ...s, coachAccountId: id })),
     setAthleteProfile: athleteProfile => update(s => ({ ...s, athleteProfile })),
+    setResumeDetails: resumeDetails => update(s => ({ ...s, resumeDetails })),
     setJobRequirements: jobRequirements => update(s => ({ ...s, jobRequirements })),
     setPipelineStage: (athleteId, stage, pivotCourse, message) => update(s => {
       const pipeline = s.pipeline.map(candidate => candidate.athleteId === athleteId
