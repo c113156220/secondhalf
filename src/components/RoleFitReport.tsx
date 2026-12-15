@@ -1,7 +1,13 @@
 import { ArrowRight, CheckCircle2, GraduationCap, ShieldCheck } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { COURSES } from "@/lib/courses";
-import { calculateRoleFit, type JobRequirements } from "@/lib/role-fit";
+import {
+  BEHAVIOR_DIMENSIONS,
+  calculateRoleFit,
+  type BehaviorDimension,
+  type JobRequirements,
+  type RoleFitResult,
+} from "@/lib/role-fit";
 import type { PendingAnswer } from "@/lib/store";
 
 export function RoleFitReport({
@@ -9,16 +15,29 @@ export function RoleFitReport({
   requirements,
   completedCourseIds,
   compact = false,
+  sampleAthleteId,
+  resultOverride,
 }: {
   answers: PendingAnswer[];
   requirements: JobRequirements;
   completedCourseIds: string[];
   compact?: boolean;
+  sampleAthleteId?: string | undefined;
+  resultOverride?: RoleFitResult | undefined;
 }) {
-  const result = calculateRoleFit(answers, requirements, completedCourseIds);
+  const result =
+    resultOverride ?? calculateRoleFit(answers, requirements, completedCourseIds, sampleAthleteId);
   const primary = result.roles[0];
   const lower = result.roles.at(-1);
   const strongestDimension = Object.entries(result.behavior).sort((a, b) => b[1] - a[1])[0];
+  const primaryDimension = primary
+    ? [...BEHAVIOR_DIMENSIONS].sort(
+        (a, b) =>
+          result.behavior[b] * primary.weights[b] * requirements.weights[b] -
+          result.behavior[a] * primary.weights[a] * requirements.weights[a],
+      )[0]
+    : undefined;
+  const lowerGapDimension = lower ? lowestDimensionFor(lower.name, result) : null;
   const recommendedCourses = (primary?.courses ?? [])
     .map((id) => COURSES.find((course) => course.id === id))
     .filter((course) => course !== undefined);
@@ -27,6 +46,23 @@ export function RoleFitReport({
   );
 
   if (!primary || !lower || !strongestDimension) return null;
+  const primaryDimensionKey = primaryDimension ?? BEHAVIOR_DIMENSIONS[0];
+
+  if (!result.isSample && !result.analysisEligible) {
+    const percentage = Math.round(result.validAnswerRatio * 100);
+    return (
+      <section
+        className="rounded-md border border-amber-500/40 bg-amber-500/5 p-5"
+        aria-live="polite"
+      >
+        <p className="font-bold text-foreground">作答資料不足</p>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          作答資料不足，請完整填答情境內容後再進行分析。（有效作答 {result.validAnswerCount}/
+          {result.answerCount} 題，{percentage}%）
+        </p>
+      </section>
+    );
+  }
 
   if (compact) {
     return (
@@ -137,7 +173,7 @@ export function RoleFitReport({
             ))}
           </div>
           <p className="mt-3 text-xs leading-5 text-muted-foreground">
-            計算：作答行為與各職務理想樣貌的接近程度，依企業需求加權後換算為占比，合計 100%。
+            計算：作答策略 × 作答節奏 × 企業需求 × 職務權重，合計 100%。
           </p>
         </div>
 
@@ -181,12 +217,16 @@ export function RoleFitReport({
           </h3>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {result.isSample
-              ? "示範作答偏向協調、時序與資訊對齊，符合此職務的核心權重。"
-              : `最高行為：${SHORT_DIMENSIONS[strongestDimension[0]] ?? strongestDimension[0]}（${Math.round(strongestDimension[1] * 100)}%）。${answers[0]?.answerText ? `作答證據：「${answers[0].answerText}」` : "未進行語意評分。"}`}
+              ? `此示範運動員在「${primaryDimensionKey}」的指標為 ${Math.round(result.behavior[primaryDimensionKey] * 100)}%，與該職務權重相符。`
+              : `${primaryDimensionKey}是本次最高匹配職務的主要對應維度（個人指標 ${Math.round(result.behavior[primaryDimensionKey] * 100)}%，職務權重 ${Math.round(primary.weights[primaryDimensionKey] * 100)}%）。${answers[0]?.answerText ? `作答證據：「${answers[0].answerText}」` : "未提供作答證據。"}`}
           </p>
           {!result.isSample && answers[0] && (
             <p className="mt-2 text-xs text-muted-foreground">
-              決策：{strategyFor(answers[0].selectedOption)} · 耗時：
+              決策：
+              {answers[0].selectedOption === null
+                ? "自填作答"
+                : `選項 ${String.fromCharCode(65 + answers[0].selectedOption)}`}
+              「{answers[0].answerText}」 · 耗時：
               {answers[0].decisionSeconds ?? "未記錄"} 秒
             </p>
           )}
@@ -201,7 +241,23 @@ export function RoleFitReport({
             相對較低：{lower.name} {lower.percentage}%
           </h3>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            {lowerFitNote(lower.weights, result.behavior)}
+            此職務較重視「{BEHAVIOR_FOR_ROLE(lower.name)}」。
+            {lowerGapDimension ? (
+              <>
+                本次「{lowerGapDimension}」指標為{" "}
+                {Math.round(result.behavior[lowerGapDimension] * 100)}%，該職務要求{" "}
+                {Math.round(lower.weights[lowerGapDimension] * 100)}%，落差為{" "}
+                {Math.max(
+                  0,
+                  Math.round(
+                    (lower.weights[lowerGapDimension] - result.behavior[lowerGapDimension]) * 100,
+                  ),
+                )}
+                個百分點。
+              </>
+            ) : (
+              "目前作答證據與該職務需求的相對差距較大。"
+            )}
           </p>
         </article>
       </div>
@@ -271,16 +327,30 @@ export function RoleFitReport({
   );
 }
 
-// 依該職務自己的權重說明「它最看重什麼」，並與本次作答表現對照，不寫死職務名稱。
-function lowerFitNote(roleWeights: Record<string, number>, behavior: Record<string, number>) {
-  const [dimension, ideal] = Object.entries(roleWeights).sort((a, b) => b[1] - a[1])[0] ?? [];
-  if (!dimension || ideal === undefined) return "";
-  const actual = behavior[dimension] ?? 0;
-  const label = SHORT_DIMENSIONS[dimension] ?? dimension;
-  const gap = Math.round((ideal - actual) * 100);
-  const trend =
-    gap > 5 ? "本次表現低於此職務的期待。" : gap < -5 ? "本次表現高於此職務的期待。" : "與期待接近。";
-  return `此職務最看重「${label}」（理想水準 ${Math.round(ideal * 100)}%），本次為 ${Math.round(actual * 100)}%，${trend}`;
+function BEHAVIOR_FOR_ROLE(roleName: string) {
+  if (roleName.includes("文件")) return "版本控管、分類與細節校對";
+  if (roleName.includes("行政助理") || roleName.includes("行政人員")) return "SOP 執行與資料整理";
+  if (roleName.includes("行政主管")) return "行政制度設計與跨部門資源協調";
+  if (roleName.includes("總務")) return "採購流程與資產管理";
+  if (roleName.includes("秘書")) return "動態協調、資訊對齊與機密管理";
+  if (roleName.includes("人資") || roleName.includes("招募")) return "人事流程與人才評估";
+  if (roleName.includes("經營") || roleName.includes("營運")) return "營運指標與流程改善";
+  if (roleName.includes("專案")) return "時程追蹤與利害關係人溝通";
+  if (roleName.includes("活動")) return "活動流程、現場應變與廠商管理";
+  return "受眾洞察、品牌溝通與成效追蹤";
+}
+
+function lowestDimensionFor(roleName: string, result: RoleFitResult) {
+  const role = result.roles.find((item) => item.name === roleName);
+  if (!role) return null;
+  return (
+    Object.entries(role.weights)
+      .map(([dimension, weight]) => ({
+        dimension: dimension as BehaviorDimension,
+        gap: weight - result.behavior[dimension as BehaviorDimension],
+      }))
+      .sort((a, b) => b.gap - a.gap)[0]?.dimension ?? null
+  );
 }
 
 const SHORT_COMPACT_DIMENSIONS: Record<string, string> = {
@@ -296,10 +366,3 @@ const SHORT_DIMENSIONS: Record<string, string> = {
   流程規範與細緻度: "流程／細緻度",
   自主推進與跨部門溝通: "自主／跨部門溝通",
 };
-
-function strategyFor(selectedOption: number | null) {
-  if (selectedOption === 0) return "先分析資訊、提出方案並主動協調";
-  if (selectedOption === 1) return "先採取快速行動，再補充確認";
-  if (selectedOption === 2) return "依程序處理或等待指示";
-  return "自填作答，不進行語意推論";
-}

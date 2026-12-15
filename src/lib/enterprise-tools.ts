@@ -64,11 +64,9 @@ export function generateRequirementScenarios(need: string, role: string): Scenar
           ]
         : QUESTIONS;
 
-  // 標題只用中文部門名，不帶括號內的英文名稱。
-  const shortRole = role.replace(/\s*\(.*\)\s*$/, "");
   return templates.map((question) => ({
     id: crypto.randomUUID(),
-    title: `${shortRole}｜${question.title}`,
+    title: `${role}｜${question.title}`,
     role,
     roleTag: role,
     question: `職缺需求：「${summary}」\n\n${question.question}`,

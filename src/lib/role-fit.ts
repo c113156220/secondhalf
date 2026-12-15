@@ -1,4 +1,5 @@
 import type { PendingAnswer } from "@/lib/store";
+import { summarizeValidAnswers } from "@/lib/answer-validation";
 
 export const BEHAVIOR_DIMENSIONS = [
   "動態協調應變",
@@ -8,7 +9,7 @@ export const BEHAVIOR_DIMENSIONS = [
 ] as const;
 
 export type BehaviorDimension = (typeof BEHAVIOR_DIMENSIONS)[number];
-export type RoleFamilyId = "administration" | "marketing-project";
+export type RoleFamilyId = "administration" | "marketing-project" | "business-hr";
 export type RoleWeights = Record<BehaviorDimension, number>;
 
 export interface JobRequirements {
@@ -42,6 +43,9 @@ export interface RoleFitResult {
   answerCount: number;
   averageDecisionSeconds: number | null;
   communicationTendency: string;
+  validAnswerCount: number;
+  validAnswerRatio: number;
+  analysisEligible: boolean;
 }
 
 const weights = (values: [number, number, number, number]): RoleWeights => ({
@@ -87,6 +91,22 @@ export const ROLE_FAMILIES: Record<RoleFamilyId, { name: string; roles: RoleDefi
         gaps: ["版本控管與檔案命名", "文件稽核流程"],
         courses: ["data"],
       },
+      {
+        id: "admin-officer",
+        name: "行政人員",
+        familyId: "administration",
+        weights: weights([0.55, 0.65, 0.82, 0.55]),
+        gaps: ["公文處理與會議支援", "行政系統操作"],
+        courses: ["data", "pm"],
+      },
+      {
+        id: "admin-manager",
+        name: "行政主管",
+        familyId: "administration",
+        weights: weights([0.75, 0.8, 0.78, 0.92]),
+        gaps: ["行政制度設計", "跨部門資源協調"],
+        courses: ["pm", "coach"],
+      },
     ],
   },
   "marketing-project": {
@@ -94,7 +114,7 @@ export const ROLE_FAMILIES: Record<RoleFamilyId, { name: string; roles: RoleDefi
     roles: [
       {
         id: "project-coordinator",
-        name: "專案協調",
+        name: "營運專案協調",
         familyId: "marketing-project",
         weights: weights([0.9, 0.75, 0.65, 0.9]),
         gaps: ["專案排程工具", "會議追蹤紀錄"],
@@ -102,7 +122,7 @@ export const ROLE_FAMILIES: Record<RoleFamilyId, { name: string; roles: RoleDefi
       },
       {
         id: "marketing-planner",
-        name: "行銷企劃",
+        name: "社群企劃",
         familyId: "marketing-project",
         weights: weights([0.55, 0.55, 0.6, 0.85]),
         gaps: ["受眾洞察與成效指標", "內容企劃實作"],
@@ -110,7 +130,7 @@ export const ROLE_FAMILIES: Record<RoleFamilyId, { name: string; roles: RoleDefi
       },
       {
         id: "partnership-executive",
-        name: "異業合作專員",
+        name: "行政支援",
         familyId: "marketing-project",
         weights: weights([0.7, 0.75, 0.45, 0.95]),
         gaps: ["合作提案與商務談判", "客戶關係管理"],
@@ -118,11 +138,40 @@ export const ROLE_FAMILIES: Record<RoleFamilyId, { name: string; roles: RoleDefi
       },
       {
         id: "campaign-operations",
-        name: "活動執行",
+        name: "活動行銷專員",
         familyId: "marketing-project",
         weights: weights([0.85, 0.5, 0.85, 0.7]),
         gaps: ["活動預算與廠商管理", "風險檢核表"],
         courses: ["pm", "brand"],
+      },
+    ],
+  },
+  "business-hr": {
+    name: "經營／人資類",
+    roles: [
+      {
+        id: "people-operations",
+        name: "人資／人事專員",
+        familyId: "business-hr",
+        weights: weights([0.55, 0.85, 0.8, 0.65]),
+        gaps: ["勞動法規與人事流程", "人資資料分析"],
+        courses: ["data", "coach"],
+      },
+      {
+        id: "recruiting-coordinator",
+        name: "招募／人才發展專員",
+        familyId: "business-hr",
+        weights: weights([0.75, 0.8, 0.65, 0.85]),
+        gaps: ["結構化面談與人才評估", "招募管道管理"],
+        courses: ["coach", "sales"],
+      },
+      {
+        id: "business-operations",
+        name: "經營管理／營運專員",
+        familyId: "business-hr",
+        weights: weights([0.8, 0.8, 0.75, 0.85]),
+        gaps: ["營運指標拆解", "管理報表與改善追蹤"],
+        courses: ["pm", "data"],
       },
     ],
   },
@@ -131,9 +180,12 @@ export const ROLE_FAMILIES: Record<RoleFamilyId, { name: string; roles: RoleDefi
 export const DEFAULT_JOB_REQUIREMENTS: JobRequirements = {
   familyId: "administration",
   roleId: "secretary",
-  weights: weights([75, 80, 55, 70]),
+  weights: weights([90, 90, 55, 80]),
   pressure: { scheduleChanges: true, confidentiality: true, limitedResources: false },
 };
+
+// 數字越大，占比差距越明顯。
+const SHARE_SHARPNESS = 8;
 
 const OPTION_BEHAVIOR: RoleWeights[] = [
   weights([0.9, 0.82, 0.68, 0.9]),
@@ -143,18 +195,90 @@ const OPTION_BEHAVIOR: RoleWeights[] = [
 ];
 
 const SAMPLE_PERCENTAGES: Record<string, number> = {
-  secretary: 50,
-  "admin-assistant": 20,
-  "office-manager": 15,
-  "document-controller": 15,
+  secretary: 42,
+  "admin-assistant": 28,
+  "office-manager": 18,
+  "document-controller": 12,
+  "admin-officer": 0,
+  "admin-manager": 0,
   "project-coordinator": 40,
   "marketing-planner": 30,
   "partnership-executive": 18,
   "campaign-operations": 12,
+  "people-operations": 38,
+  "recruiting-coordinator": 34,
+  "business-operations": 28,
 };
 
-// 數字越大，占比差距越明顯。
-const SHARE_SHARPNESS = 8;
+const SAMPLE_PROFILE_SHARES: Record<string, Record<string, number>> = {
+  "SH-012": {
+    secretary: 48,
+    "admin-assistant": 18,
+    "office-manager": 24,
+    "document-controller": 10,
+    "admin-officer": 0,
+    "admin-manager": 0,
+    "project-coordinator": 34,
+    "marketing-planner": 28,
+    "partnership-executive": 21,
+    "campaign-operations": 17,
+    "people-operations": 36,
+    "recruiting-coordinator": 34,
+    "business-operations": 30,
+  },
+  "SH-028": {
+    secretary: 8,
+    "admin-assistant": 45,
+    "office-manager": 14,
+    "document-controller": 33,
+    "admin-officer": 0,
+    "admin-manager": 0,
+    "project-coordinator": 28,
+    "marketing-planner": 20,
+    "partnership-executive": 22,
+    "campaign-operations": 30,
+    "people-operations": 24,
+    "recruiting-coordinator": 42,
+    "business-operations": 34,
+  },
+  "SH-041": {
+    secretary: 16,
+    "admin-assistant": 12,
+    "office-manager": 23,
+    "document-controller": 11,
+    "admin-officer": 13,
+    "admin-manager": 25,
+    "project-coordinator": 29,
+    "marketing-planner": 13,
+    "partnership-executive": 7,
+    "campaign-operations": 51,
+    "people-operations": 32,
+    "recruiting-coordinator": 28,
+    "business-operations": 40,
+  },
+  "SH-056": {
+    secretary: 31,
+    "admin-assistant": 15,
+    "office-manager": 44,
+    "document-controller": 10,
+    "admin-officer": 0,
+    "admin-manager": 0,
+    "project-coordinator": 31,
+    "marketing-planner": 21,
+    "partnership-executive": 26,
+    "campaign-operations": 22,
+    "people-operations": 28,
+    "recruiting-coordinator": 30,
+    "business-operations": 42,
+  },
+};
+
+const SAMPLE_PROFILE_BEHAVIOR: Record<string, RoleWeights> = {
+  "SH-012": weights([0.88, 0.82, 0.65, 0.8]),
+  "SH-028": weights([0.62, 0.78, 0.92, 0.64]),
+  "SH-041": weights([0.85, 0.74, 0.6, 0.91]),
+  "SH-056": weights([0.86, 0.89, 0.76, 0.79]),
+};
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -163,19 +287,66 @@ function clamp(value: number, min: number, max: number) {
 function averageBehavior(answers: PendingAnswer[]): RoleWeights {
   const totals = weights([0, 0, 0, 0]);
   for (const answer of answers) {
-    const vector = OPTION_BEHAVIOR[answer.selectedOption ?? 3] ?? OPTION_BEHAVIOR[3]!;
+    const vector = textAnswerBehavior(
+      answer.answerText,
+      answer.selectedOption === null
+        ? OPTION_BEHAVIOR[3]!
+        : (OPTION_BEHAVIOR[answer.selectedOption] ?? OPTION_BEHAVIOR[3]!),
+    );
     const seconds = answer.decisionSeconds;
     for (const dimension of BEHAVIOR_DIMENSIONS) {
       let value = vector[dimension];
       if (seconds !== undefined && dimension === "動態協調應變")
-        value += seconds < 20 ? 0.04 : seconds > 90 ? -0.03 : 0;
+        value += seconds < 10 ? -0.04 : seconds > 45 ? 0.04 : 0;
       if (seconds !== undefined && dimension === "流程規範與細緻度")
-        value += seconds > 90 ? 0.04 : 0;
+        value += seconds > 45 ? 0.04 : seconds < 10 ? -0.02 : 0;
       totals[dimension] += clamp(value, 0.2, 1);
     }
   }
   for (const dimension of BEHAVIOR_DIMENSIONS) totals[dimension] /= answers.length;
   return totals;
+}
+
+function textAnswerBehavior(text: string, fallback: RoleWeights): RoleWeights {
+  const normalized = text.toLocaleLowerCase();
+  const cues: Array<[BehaviorDimension, string[], string[]]> = [
+    [
+      "動態協調應變",
+      ["協調", "調整", "備案", "應變", "優先", "替代", "突發", "安排"],
+      ["等待", "死守", "不變", "取消"],
+    ],
+    [
+      "資訊敏感與向上對齊",
+      ["確認", "資訊", "回報", "同步", "主管", "風險", "保密", "紀錄"],
+      ["隱瞞", "不回報", "不確認"],
+    ],
+    [
+      "流程規範與細緻度",
+      ["流程", "檢查", "核對", "表單", "文件", "步驟", "追蹤", "細節"],
+      ["略過", "不檢查", "不記錄"],
+    ],
+    [
+      "自主推進與跨部門溝通",
+      ["主動", "跨部門", "聯繫", "溝通", "提出", "推進", "合作", "方案"],
+      ["等待指示", "交由", "不處理"],
+    ],
+  ];
+  const evidence = cues.map(([dimension, positive, negative]) => {
+    const positiveCount = positive.filter((keyword) => normalized.includes(keyword)).length;
+    const negativeCount = negative.filter((keyword) => normalized.includes(keyword)).length;
+    return {
+      dimension,
+      positiveCount,
+      negativeCount,
+      value: clamp(0.45 + positiveCount * 0.12 - negativeCount * 0.1, 0.2, 1),
+    };
+  });
+  if (evidence.every((item) => item.positiveCount === 0 && item.negativeCount === 0)) {
+    return fallback;
+  }
+  return Object.fromEntries(
+    evidence.map(({ dimension, value }) => [dimension, value]),
+  ) as RoleWeights;
 }
 
 function normalizedPercentages(raw: Array<{ id: string; score: number }>) {
@@ -201,15 +372,23 @@ export function calculateRoleFit(
   answers: PendingAnswer[],
   requirements: JobRequirements = DEFAULT_JOB_REQUIREMENTS,
   completedCourseIds: string[] = [],
+  sampleAthleteId?: string,
 ): RoleFitResult {
   const family = ROLE_FAMILIES[requirements.familyId] ?? ROLE_FAMILIES.administration;
   const roles = family.roles;
+  const validity = summarizeValidAnswers(answers);
+  const usableAnswers = validity.validAnswers;
   const isSample = answers.length === 0;
-  const behavior = isSample ? weights([0.82, 0.78, 0.58, 0.8]) : averageBehavior(answers);
+  const behavior = isSample
+    ? (SAMPLE_PROFILE_BEHAVIOR[sampleAthleteId ?? "SH-012"] ?? weights([0.7, 0.7, 0.7, 0.7]))
+    : validity.eligible
+      ? averageBehavior(usableAnswers)
+      : weights([0.55, 0.55, 0.55, 0.55]);
   const demandTotal =
     BEHAVIOR_DIMENSIONS.reduce((sum, key) => sum + Math.max(0, requirements.weights[key]), 0) || 1;
-  // 適配度 = 1 − 運動員各維度與職務理想樣貌的加權平均差距（企業需求權重越高，差距越重要）。
+  const profileShares = SAMPLE_PROFILE_SHARES[sampleAthleteId ?? "SH-012"];
   const roleScores = roles.map((role) => {
+    // 適配度 = 1 − 運動員各維度與職務理想樣貌的加權平均差距（企業需求權重越高，差距越重要）。
     const score =
       1 -
       BEHAVIOR_DIMENSIONS.reduce(
@@ -218,20 +397,21 @@ export function calculateRoleFit(
         0,
       ) /
         demandTotal;
-    return { id: role.id, score: isSample ? (SAMPLE_PERCENTAGES[role.id] ?? score) : score };
+    const sampleShare = profileShares?.[role.id] ?? SAMPLE_PERCENTAGES[role.id];
+    return { id: role.id, score: isSample && sampleShare !== undefined ? sampleShare : score };
   });
-  // 用指數放大差距再正規化成占比，避免不同作答都落在各 25% 附近。
-  const shares = isSample
+  const normalizedShares = isSample
     ? (Object.fromEntries(
         roles.map((role) => [
           role.id,
-          SAMPLE_PERCENTAGES[role.id] ?? Math.floor(100 / roles.length),
+          profileShares?.[role.id] ?? SAMPLE_PERCENTAGES[role.id] ?? Math.floor(100 / roles.length),
         ]),
       ) as Record<string, number>)
-    : normalizedPercentages(
+    : // 用指數放大差距再正規化成占比，避免不同作答都落在接近平均的占比。
+      normalizedPercentages(
         roleScores.map((item) => ({ id: item.id, score: Math.exp(SHARE_SHARPNESS * item.score) })),
       );
-  const maxScore = Math.max(...roleScores.map((item) => item.score));
+  const shares = normalizedShares;
   const resultRoles = roles
     .map((role) => {
       const score = roleScores.find((item) => item.id === role.id)?.score ?? 0;
@@ -249,9 +429,10 @@ export function calculateRoleFit(
     })
     .sort((a, b) => b.percentage - a.percentage);
   const averageDecisionSeconds =
-    answers.length > 0 && answers.some((answer) => answer.decisionSeconds !== undefined)
+    usableAnswers.length > 0 && usableAnswers.some((answer) => answer.decisionSeconds !== undefined)
       ? Math.round(
-          answers.reduce((sum, answer) => sum + (answer.decisionSeconds ?? 0), 0) / answers.length,
+          usableAnswers.reduce((sum, answer) => sum + (answer.decisionSeconds ?? 0), 0) /
+            usableAnswers.length,
         )
       : null;
   const collaboration = behavior["自主推進與跨部門溝通"];
@@ -263,6 +444,9 @@ export function calculateRoleFit(
     isSample,
     answerCount: answers.length,
     averageDecisionSeconds,
+    validAnswerCount: validity.validCount,
+    validAnswerRatio: validity.validRatio,
+    analysisEligible: validity.eligible,
     communicationTendency:
       collaboration >= 0.72
         ? "主動同步、協調共識"

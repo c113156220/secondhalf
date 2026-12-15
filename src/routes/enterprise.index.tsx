@@ -4,7 +4,8 @@ import { ArrowUpRight, Lock, Search, ShieldCheck } from "lucide-react";
 import { LearningProgress } from "@/components/LearningProgress";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/lib/store";
-import { AGE_GROUP_LABELS, ANONYMOUS_IDS, ATHLETES, STATUS_LABELS } from "@/lib/athletes";
+import { ATHLETES } from "@/lib/athletes";
+import { getAnonymousAthleteLabel } from "@/lib/anonymous-identity";
 
 export const Route = createFileRoute("/enterprise/")({
   head: () => ({
@@ -21,7 +22,16 @@ export const Route = createFileRoute("/enterprise/")({
 });
 
 function Scout() {
-  const { requests, requestAccess, showToast, hydrated, exp, passed, courseProgress, athleteProfile } = useStore();
+  const {
+    requests,
+    requestAccess,
+    showToast,
+    hydrated,
+    activeDemoAccount,
+    demoAthleteStates,
+    sandboxHistory,
+  } = useStore();
+  const companyName = activeDemoAccount.companyName ?? "星海科技股份有限公司";
   const [query, setQuery] = useState("");
   const [sport, setSport] = useState("全部");
   const visible = useMemo(() => {
@@ -29,7 +39,7 @@ function Scout() {
     return ATHLETES.filter(
       (athlete) =>
         (sport === "全部" || athlete.sport === sport) &&
-        `${ANONYMOUS_IDS[athlete.id]} ${athlete.sport} ${athlete.position}`
+        `${getAnonymousAthleteLabel(athlete.id)} ${athlete.sport} ${athlete.position}`
           .toLocaleLowerCase()
           .includes(normalizedQuery),
     );
@@ -38,8 +48,7 @@ function Scout() {
   return (
     <div className="space-y-6">
       <header>
-        <p className="mb-2 text-xs font-bold text-sports-orange">TALENT SCOUTING</p>
-        <h1 className="text-4xl font-bold">人才探索</h1>
+        <h1 className="page-title text-4xl font-bold">人才探索</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           本季人才池 <b className="text-foreground">{ATHLETES.length}</b> 位運動員・匿名背景與訓練紀錄
         </p>
@@ -81,18 +90,22 @@ function Scout() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         {visible.map((athlete) => {
+          const athleteState = demoAthleteStates[athlete.id];
+          const latestHistory = [...sandboxHistory]
+            .filter((entry) => entry.athleteId === athlete.id)
+            .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))[0];
           const request = requests.find(
-            (item) => item.athleteId === athlete.id && item.company === "鋒線科技股份有限公司",
+            (item) => item.athleteId === athlete.id && item.company === companyName,
           );
           return (
             <article key={athlete.id} className="panel p-5">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h2 className="font-display text-2xl font-bold">
-                    {ANONYMOUS_IDS[athlete.id] ?? "匿名人才"}
+                    {getAnonymousAthleteLabel(athlete.id)}
                   </h2>
                   <p className="text-xs text-muted-foreground">
-                    {athlete.sport}・{athlete.position}
+                    {athlete.sport}・{athlete.position}・{athlete.age}歲
                   </p>
                 </div>
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -102,23 +115,46 @@ function Scout() {
               </div>
               <div className="my-3 flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">
-                  {athlete.id === "SH-012" ? exp : athlete.exp} EXP
-                </span>
-                <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">
-                  {STATUS_LABELS[(athlete.id === "SH-012" ? athleteProfile?.status : undefined) ?? athlete.status]}
-                </span>
-                <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">
-                  {AGE_GROUP_LABELS[(athlete.id === "SH-012" ? athleteProfile?.ageGroup : undefined) ?? athlete.ageGroup]}
+                  {athleteState?.exp ?? athlete.exp} EXP
                 </span>
               </div>
               <div className="mb-5">
                 <h3 className="mb-3 font-bold">訓練軌跡與微證書</h3>
                 <LearningProgress
                   compact
-                  passed={athlete.id === "SH-012" ? passed : []}
-                  courseProgress={athlete.id === "SH-012" ? courseProgress : {}}
+                  passed={athleteState?.passed ?? []}
+                  courseProgress={athleteState?.courseProgress ?? {}}
                 />
               </div>
+              {latestHistory && (
+                <div className="mb-4 rounded-lg border border-primary/20 bg-primary/5 p-3">
+                  <p className="text-xs font-bold text-primary">最新職能沙盒結果</p>
+                  <p className="mt-1 text-sm font-semibold">
+                    {latestHistory.analysis.familyName}・
+                    {latestHistory.analysis.roles[0]?.name ?? "職能分析完成"}{" "}
+                    {latestHistory.analysis.roles[0]?.percentage ?? 0}%
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {new Date(latestHistory.submittedAt).toLocaleDateString("zh-TW")} 更新
+                  </p>
+                </div>
+              )}
+              {request?.status === "granted" && (
+                <div className="mb-4 grid gap-2 border-t pt-4 sm:grid-cols-3">
+                  <div className="rounded-md bg-secondary p-3">
+                    <p className="text-[11px] text-muted-foreground">運動背景</p>
+                    <p className="mt-1 text-sm font-bold">{athleteState?.athleteProfile?.sport ?? athlete.sport}・{athleteState?.athleteProfile?.position ?? athlete.position}</p>
+                  </div>
+                  <div className="rounded-md bg-secondary p-3">
+                    <p className="text-[11px] text-muted-foreground">已完訓課程</p>
+                    <p className="mt-1 text-sm font-bold">{new Set([...(athleteState?.passed ?? []), ...Object.entries(athleteState?.courseProgress ?? {}).filter(([, progress]) => progress >= 100).map(([courseId]) => courseId)]).size} 門</p>
+                  </div>
+                  <div className="rounded-md bg-secondary p-3">
+                    <p className="text-[11px] text-muted-foreground">沙盒測驗</p>
+                    <p className="mt-1 text-sm font-bold">{sandboxHistory.filter((entry) => entry.athleteId === athlete.id).length} 次</p>
+                  </div>
+                </div>
+              )}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
                 <span className="text-xs text-muted-foreground">
                   {request
@@ -140,7 +176,7 @@ function Scout() {
                     size="sm"
                     onClick={() => {
                       requestAccess(athlete.id);
-                      showToast(`已向 ${ANONYMOUS_IDS[athlete.id] ?? "匿名人才"} 發出資料調閱請求`);
+                      showToast(`已向 ${getAnonymousAthleteLabel(athlete.id)} 發出資料調閱請求`);
                     }}
                   >
                     申請解鎖詳細資料 <ArrowUpRight className="ml-1 h-4 w-4" />

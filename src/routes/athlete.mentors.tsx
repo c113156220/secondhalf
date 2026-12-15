@@ -55,7 +55,7 @@ function Mentors() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-bold tracking-widest text-primary">MENTORSHIP</p>
-          <h1 className="text-4xl font-bold md:text-5xl">企業教練團</h1>
+          <h1 className="page-title text-4xl font-bold md:text-5xl">企業教練團</h1>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="ghost" className="btn-ghost text-sm">

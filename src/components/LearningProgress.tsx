@@ -33,7 +33,7 @@ export function LearningProgress({
   return (
     <div className="space-y-4">
       {courses.map((course) => {
-        const complete = passed.includes(course.id);
+        const complete = passed.includes(course.id) || (courseProgress[course.id] ?? 0) >= 100;
         const percentage = complete
           ? 100
           : Math.min(100, Math.max(0, courseProgress[course.id] ?? 0));
