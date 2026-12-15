@@ -42,7 +42,7 @@ function Farm() {
   const closeCertificate = () => { setCertificate(null); showToast("🎉 完訓憑證與 EXP 已存入戰績中心。"); };
 
   return <div className="space-y-7">
-    <div><p className="text-sm font-bold tracking-widest text-primary">TRAINING FARM</p><h1 className="text-4xl font-bold md:text-5xl">訓練農場</h1><p className="mt-2 text-sm text-muted-foreground">依照職涯目標培養第二專長，逐步解鎖企業機會。</p></div>
+    <div><h1 className="page-title text-4xl font-bold md:text-5xl">訓練農場</h1><p className="mt-2 text-sm text-muted-foreground">依照職涯目標培養第二專長，逐步解鎖企業機會。</p></div>
     <section className="panel p-5 md:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><p className="text-xs font-bold tracking-widest text-primary">SKILL TREE</p><h2 className="mt-1 text-2xl font-bold">天賦樹・第二專長裝備庫</h2></div>

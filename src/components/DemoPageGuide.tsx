@@ -79,14 +79,16 @@ export function DemoPageGuide() {
   };
 
   return (
-    <aside className="mb-6 rounded-xl border border-primary/20 bg-primary/5 p-4 md:p-5">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <details className="group mb-6 rounded-2xl border border-primary/20 bg-white/70 p-4 md:p-5">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1">
         <BookOpenCheck className="h-5 w-5 shrink-0 text-primary" />
         <h2 className="font-bold">DEMO｜使用說明與功能</h2>
         <span className="max-w-full break-words rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">
           {guide.title}
         </span>
-      </div>
+        <span className="ml-auto text-xs text-muted-foreground group-open:hidden">展開</span>
+        <span className="ml-auto hidden text-xs text-muted-foreground group-open:inline">收合</span>
+      </summary>
       <div className="mt-3 grid gap-2 text-sm leading-6 md:grid-cols-2 md:gap-6">
         <p>
           <b>如何操作：</b>
@@ -100,6 +102,6 @@ export function DemoPageGuide() {
       <p className="mt-2 text-xs text-muted-foreground">
         Demo 示範資料僅供流程展示，並非正式服務或經稽核的實際成果。
       </p>
-    </aside>
+    </details>
   );
 }

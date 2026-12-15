@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { COURSE_HOURS } from "@/lib/courses";
 import { ATHLETES } from "@/lib/athletes";
 import { useStore } from "@/lib/store";
+import { getAnonymousAthleteLabel } from "@/lib/anonymous-identity";
 
 export const Route = createFileRoute("/enterprise/esg")({
   head: () => ({
@@ -18,13 +19,21 @@ export const Route = createFileRoute("/enterprise/esg")({
 });
 
 function EsgDashboard() {
-  const { pipeline, passed, courseProgress } = useStore();
+  const { pipeline, matchRecords, demoAthleteStates } = useStore();
   const metrics = useMemo(() => {
+    const athleteStates = pipeline
+      .map((candidate) => demoAthleteStates[candidate.athleteId])
+      .filter((state) => state !== undefined);
     const hiredIds = pipeline
       .filter((candidate) => candidate.stage === "hired")
       .map((candidate) => candidate.athleteId);
-    const totalCourseHours = passed.reduce(
-      (sum, courseId) => sum + (COURSE_HOURS[courseId] ?? 0),
+    const totalCourseHours = athleteStates.reduce(
+      (sum, state) =>
+        sum +
+        state.passed.reduce(
+          (hours, courseId) => hours + (COURSE_HOURS[courseId] ?? 0),
+          0,
+        ),
       0,
     );
     const pivotCandidates = pipeline.filter(
@@ -34,15 +43,38 @@ function EsgDashboard() {
       (sum, candidate) => sum + (COURSE_HOURS[candidate.pivotCourse ?? ""] ?? 0),
       0,
     );
-    const inProgressHours = Object.entries(courseProgress).reduce((sum, [courseId, progress]) => {
-      if (passed.includes(courseId)) return sum;
-      const totalHours = COURSE_HOURS[courseId] ?? 0;
-      return sum + Math.round((totalHours * progress) / 100);
-    }, 0);
+    const inProgressHours = athleteStates.reduce(
+      (sum, state) =>
+        sum +
+        Object.entries(state.courseProgress).reduce((hours, [courseId, progress]) => {
+          if (state.passed.includes(courseId)) return hours;
+          const totalHours = COURSE_HOURS[courseId] ?? 0;
+          return hours + Math.round((totalHours * progress) / 100);
+        }, 0),
+      0,
+    );
+    const recommendedCount = matchRecords.length;
+    const appliedCount = matchRecords.filter((record) => ["已應徵", "評估中", "面試中", "已錄取", "已到職"].includes(record.status)).length;
+    const interviewCount = matchRecords.filter((record) => ["面試中", "已錄取", "已到職"].includes(record.status)).length;
+    const admittedCount = matchRecords.filter((record) => ["已錄取", "已到職"].includes(record.status)).length;
+    const onboardCount = matchRecords.filter((record) => record.status === "已到職").length;
+    const applicationRate = recommendedCount ? Math.round((appliedCount / recommendedCount) * 100) : 0;
+    const onboardRate = admittedCount ? Math.round((onboardCount / admittedCount) * 100) : 0;
     return {
       hired: hiredIds.length,
+      recommendedCount,
+      appliedCount,
+      applicationRate,
+      interviewCount,
+      admittedCount,
+      onboardCount,
+      onboardRate,
       hiredShare: hiredIds.length / Math.max(1, ATHLETES.length),
-      completedLearners: passed.length > 0 ? 1 : 0,
+      completedLearners: new Set(
+        pipeline
+          .filter((candidate) => (demoAthleteStates[candidate.athleteId]?.passed.length ?? 0) > 0)
+          .map((candidate) => candidate.athleteId),
+      ).size,
       completedHours: totalCourseHours,
       commitmentHours: sponsoredCommitmentHours,
       inProgressHours,
@@ -60,14 +92,14 @@ function EsgDashboard() {
         { stage: "錄取", value: hiredIds.length },
       ],
     };
-  }, [courseProgress, passed, pipeline]);
+  }, [demoAthleteStates, pipeline, matchRecords]);
 
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-2 text-xs font-bold text-sports-orange">SOCIAL IMPACT · ESG</p>
-          <h1 className="text-4xl font-bold">ESG 永續貢獻儀表板</h1>
+          <h1 className="page-title text-4xl font-bold">ESG 永續貢獻儀表板</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             支持運動員第二職涯與技能培訓的示範統計。
           </p>
@@ -117,6 +149,30 @@ function EsgDashboard() {
           value={`${metrics.supportedHours} 小時`}
           note={`${metrics.completedHours} 已完訓・${metrics.inProgressHours} 學習中`}
         />
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <Metric icon={<Handshake />} label="總推薦媒合數" value={`${metrics.recommendedCount} 件`} note="系統推薦或企業邀請建立的案件" />
+        <Metric icon={<UsersRound />} label="應徵轉化率" value={`${metrics.applicationRate}%`} note={`${metrics.appliedCount} 件已應徵案件`} />
+        <Metric icon={<GraduationCap />} label="進入面試人數" value={`${metrics.interviewCount} 人`} note="目前或曾進入面試階段" />
+        <Metric icon={<Handshake />} label="正式錄取人數" value={`${metrics.admittedCount} 人`} note="已錄取與已到職合計" />
+        <Metric icon={<UsersRound />} label="實際到職人數" value={`${metrics.onboardCount} 人`} note="完整生命週期已到職" />
+        <Metric icon={<GraduationCap />} label="到職率" value={`${metrics.onboardRate}%`} note="已到職／已錄取人數" />
+      </section>
+
+      <section className="panel p-5 md:p-7">
+        <h2 className="text-xl font-bold">媒合與就業結果明細</h2>
+        <p className="mt-1 text-sm text-muted-foreground">案件編號、匿名運動員代號、職缺、企業與最新階段。</p>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead><tr className="border-b text-xs text-muted-foreground"><th className="py-3 pr-4">案件編號</th><th className="pr-4">匿名代號</th><th className="pr-4">職缺</th><th className="pr-4">企業</th><th>最新階段</th></tr></thead>
+            <tbody>{matchRecords.length === 0 ? (
+              <tr><td colSpan={5} className="py-8 text-center text-muted-foreground">尚未建立媒合案件</td></tr>
+            ) : matchRecords.map((record) => (
+              <tr key={record.id} className="border-b"><td className="py-3 pr-4 font-mono text-xs">{record.id.slice(0, 8)}</td><td className="pr-4 font-semibold">{getAnonymousAthleteLabel(record.athleteId)}</td><td className="pr-4">{record.jobTitle}</td><td className="pr-4">{record.company}</td><td><span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-bold text-primary">{record.status}</span></td></tr>
+            ))}</tbody>
+          </table>
+        </div>
       </section>
 
       <section className="panel p-5 md:p-7">

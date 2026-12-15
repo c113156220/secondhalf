@@ -4,32 +4,19 @@ import { HelpCircle, Menu, X, MessageCircle, ChevronDown } from "lucide-react";
 import { DemoPageGuide } from "@/components/DemoPageGuide";
 import { useStore } from "@/lib/store";
 import { Button } from "@/components/ui/button";
-import { Modal } from "./Modal";
 import { NotificationBell } from "./NotificationBell";
+import { DemoAccountSwitcher } from "@/components/DemoAccountSwitcher";
+import logoMark from "@/assets/logo-mark.png";
+import logoWord from "@/assets/logo-word.png";
 
 const NAV = [
   { to: "/athlete", label: "戰績中心" },
   { to: "/athlete/sandbox", label: "職能沙盒" },
   { to: "/athlete/farm", label: "訓練農場" },
   { to: "/athlete/resume", label: "職涯履歷" },
+  { to: "/athlete", label: "推薦職缺" },
   { to: "/athlete/mentors", label: "企業教練團" },
 ] as const;
-
-const SPORT_POSITIONS: Record<string, string[]> = {
-  籃球: ["控球後衛", "得分後衛", "小前鋒", "大前鋒", "中鋒"],
-  田徑: ["短跑", "中長跑", "跳遠／跳高", "接力"],
-  游泳: ["自由式", "蛙式", "仰式", "蝶式", "混合式"],
-  棒球: ["投手", "捕手", "內野手", "外野手"],
-  足球: ["前鋒", "中場", "後衛", "守門員"],
-  其他: ["隊員", "隊長", "其他位置"],
-};
-
-const STEPS = [
-  { icon: "🏟️", title: "職場戰情室", text: "歡迎來到職場戰情室！我們將把你的賽場天賦轉化為職場武器。" },
-  { icon: "🧪", title: "職能沙盒", text: "在『職能沙盒』中切換角色，找出最適合你的職場球風。" },
-  { icon: "🌱", title: "訓練農場", text: "前往『訓練農場』補足技能，獲取企業的保障面試承諾。" },
-  { icon: "🧑‍🏫", title: "教練團", text: "在『教練團』預約學長姐導師，為你的職涯解惑。" },
-];
 
 const FAQ = [
   { q: "EXP 要怎麼獲得？", a: "完成課程測驗、職能沙盒挑戰、導師諮詢後的雙向評鑑，皆可獲得 EXP。" },
@@ -46,64 +33,59 @@ const GUIDE = [
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { isFirstVisit, setIsFirstVisit, hydrated, showToast, athleteProfile, setAthleteProfile } = useStore();
+  const { showToast, athleteProfile, activeAthleteId, activeDemoAccount } = useStore();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [help, setHelp] = useState(false);
   const [mobile, setMobile] = useState(false);
-  const [step, setStep] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [sport, setSport] = useState("籃球");
-  const [position, setPosition] = useState("控球後衛");
-  const [years, setYears] = useState(5);
-  const [leadershipYears, setLeadershipYears] = useState(3);
-
-  const currentStep = STEPS[step] ?? STEPS[0];
-  const navCls = "rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition hover:text-foreground";
-  const activeCls = "rounded-md px-3 py-2 text-sm font-bold text-primary bg-accent";
+  const navCls = "whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition hover:bg-accent hover:text-foreground";
+  const activeCls = "whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold bg-foreground text-background";
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-40 border-b bg-surface/95 backdrop-blur">
+      <header className="sticky top-0 z-40 bg-background/80 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-4 px-4">
-          <Button variant="ghost" className="lg:hidden" onClick={() => setMobile(!mobile)} aria-label="選單">
+          <Button variant="ghost" className="xl:hidden" onClick={() => setMobile(!mobile)} aria-label="選單">
             {mobile ? <X /> : <Menu />}
           </Button>
-          <Link to="/" className="font-display text-2xl font-bold italic ">
-            SECOND<span className="text-primary">HALF</span>
+          <Link to="/" className="flex items-center gap-3" aria-label="SecondHalf 首頁">
+            <img src={logoMark} alt="" width={48} height={37} className="h-9 w-auto" />
+            <img src={logoWord} alt="SECONDHALF" width={160} height={19} className="hidden h-4 w-auto xl:block" />
           </Link>
-          <nav className="hidden gap-1 lg:flex">
+          <nav className="mx-auto hidden gap-1 rounded-full bg-white p-1.5 shadow-sm xl:flex">
             {NAV.map((n) => (
-              <Link key={n.to} to={n.to} className={navCls} activeProps={{ className: activeCls }} activeOptions={{ exact: true }}>
+              <Link key={`${n.to}-${n.label}`} to={n.to} className={navCls} activeProps={{ className: activeCls }} activeOptions={{ exact: true }}>
                 {n.label}
               </Link>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-3 xl:ml-0">
+            <DemoAccountSwitcher />
             <NotificationBell />
-            <Link to="/" className="hidden text-xs text-muted-foreground sm:block">切換身分 ↗</Link>
+            <Link to="/" className="hidden whitespace-nowrap text-xs text-muted-foreground 2xl:block">切換身分 ↗</Link>
             <Button variant="ghost" onClick={() => setHelp(true)} className="btn-ghost flex items-center gap-1.5 !px-3 !py-1.5 text-sm">
               <HelpCircle className="h-4 w-4 text-primary" />
-              <span className="hidden sm:inline">使用手冊</span>
+              <span className="hidden 2xl:inline">使用手冊</span>
             </Button>
             <div className="flex items-center gap-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground ring-2 ring-primary/40">
-                王
+                SH
               </div>
-              <div className="hidden leading-tight md:block">
-                <div className="text-sm font-semibold">王小明</div>
+              <div className="hidden leading-tight 2xl:block">
+                <div className="text-sm font-semibold">{activeAthleteId ?? activeDemoAccount.label}</div>
                 <div className="text-xs text-primary">
                   {athleteProfile
                     ? `Lv.12 ${athleteProfile.sport}選手 (${athleteProfile.position})`
-                    : "Lv.12 敏捷突擊者 (控球後衛)"}
+                    : activeDemoAccount.subtitle}
                 </div>
               </div>
             </div>
           </div>
         </div>
         {mobile && (
-          <nav className="flex flex-col border-t px-4 py-2 lg:hidden">
+          <nav className="mx-4 mb-2 flex flex-col rounded-2xl bg-white p-2 shadow-sm xl:hidden">
             {NAV.map((n) => (
-              <Link key={n.to} to={n.to} onClick={() => setMobile(false)} className={navCls} activeProps={{ className: activeCls }} activeOptions={{ exact: true }}>
+              <Link key={`${n.to}-${n.label}`} to={n.to} onClick={() => setMobile(false)} className={navCls} activeProps={{ className: activeCls }} activeOptions={{ exact: true }}>
                 {n.label}
               </Link>
             ))}
@@ -153,76 +135,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <MessageCircle className="h-4 w-4" /> 聯繫平台客服
         </Button>
       </aside>
-
-      {/* Onboarding */}
-      <Modal open={hydrated && (isFirstVisit || !athleteProfile)} closable={false}>
-        <div className="text-center">
-          {step < STEPS.length ? (
-            <>
-              <div className="text-xs font-bold tracking-widest text-primary">STEP {step + 1} / {STEPS.length + 1}</div>
-              <div key={step} className="animate-pop my-6 text-6xl">{currentStep?.icon}</div>
-              <h2 className="text-3xl font-bold">{currentStep?.title}</h2>
-              <p className="mt-3 text-muted-foreground">{currentStep?.text}</p>
-              <div className="my-6 flex justify-center gap-2">
-                {[...STEPS, { icon: "🏅", title: "球員檔案", text: "" }].map((_, i) => (
-                  <span key={i} className={`h-1.5 rounded-full transition-all ${i === step ? "w-8 bg-primary" : "w-3 bg-muted"}`} />
-                ))}
-              </div>
-              <div className="flex justify-between gap-3">
-                <Button variant="ghost" disabled={step === 0} onClick={() => setStep(step - 1)} className="btn-ghost disabled:invisible">上一步</Button>
-                <Button variant="ghost" className="btn-primary" onClick={() => setStep(step + 1)}>下一步</Button>
-              </div>
-            </>
-          ) : (
-            <form
-              className="text-left"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setAthleteProfile({ sport, position, years, leadershipYears });
-                setIsFirstVisit(false);
-              }}
-            >
-              <div className="text-center">
-                <p className="text-xs font-bold tracking-widest text-primary">ATHLETE PROFILE</p>
-                <h2 className="mt-2 text-3xl font-bold">登錄你的運動背景</h2>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {sport === "田徑" ? "準備好起跑了嗎？" : sport === "籃球" ? "準備好進入下半場了嗎？" : "讓你的賽場經驗成為職涯起點。"}
-                </p>
-              </div>
-              <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                <label className="text-sm font-semibold">運動項目
-                  <select className="mt-2" value={sport} onChange={(event) => {
-                    const nextSport = event.target.value;
-                    setSport(nextSport);
-                    setPosition(SPORT_POSITIONS[nextSport]?.[0] ?? "其他位置");
-                  }}>
-                    {Object.keys(SPORT_POSITIONS).map((item) => <option key={item}>{item}</option>)}
-                  </select>
-                </label>
-                <label className="text-sm font-semibold">場上位置
-                  <select className="mt-2" value={position} onChange={(event) => setPosition(event.target.value)}>
-                    {(SPORT_POSITIONS[sport] ?? []).map((item) => <option key={item}>{item}</option>)}
-                  </select>
-                </label>
-                <label className="text-sm font-semibold">運動年資
-                  <input className="mt-2" type="number" min={0} max={60} value={years} onChange={(event) => {
-                    const nextYears = Math.min(60, Math.max(0, Number(event.target.value)));
-                    setYears(nextYears);
-                    setLeadershipYears((current) => Math.min(current, nextYears));
-                  }} />
-                </label>
-                <label className="text-sm font-semibold">年資
-                  <input className="mt-2" type="number" min={0} max={years} value={leadershipYears} onChange={(event) => setLeadershipYears(Math.min(years, Math.max(0, Number(event.target.value))))} />
-                </label>
-              </div>
-              <div className="mt-6 flex justify-between gap-3">
-                <Button type="button" variant="ghost" className="btn-ghost" onClick={() => setStep(STEPS.length - 1)}>上一步</Button>
-                <Button type="submit" className="glow">完成登錄，開始養成</Button>
-              </div>
-            </form>
-          )}
-        </div>
-      </Modal>
 
 
     </div>
